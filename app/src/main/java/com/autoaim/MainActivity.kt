@@ -1,5 +1,6 @@
 package com.autoaim
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
@@ -10,87 +11,60 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : Activity() {
     private lateinit var mpm: MediaProjectionManager
     private lateinit var logView: TextView
 
     private val launcher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        try {
-            if (result.resultCode == RESULT_OK && result.data != null) {
-                val svc = Intent(this, AimService::class.java)
-                svc.putExtra("resultCode", result.resultCode)
-                svc.putExtra("data", result.data)
-                startForegroundService(svc)
-                appendLog("Запущен AimService")
-            } else {
-                appendLog("Захват экрана не разрешён")
-            }
-        } catch (e: Throwable) {
-            appendLog("ОШИБКА (launcher): " + e.toString())
+        if (result.resultCode == RESULT_OK && result.data != null) {
+            val svc = Intent(this, AimService::class.java)
+            svc.putExtra("resultCode", result.resultCode)
+            svc.putExtra("data", result.data)
+            startForegroundService(svc)
+            appendLog("AimService запущен")
+        } else {
+            appendLog("захват не разрешён")
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        try {
-            super.onCreate(savedInstanceState)
-            mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        super.onCreate(savedInstanceState)
+        mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
 
-            val root = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(48, 48, 48, 48)
-            }
-
-            val btnOverlay = Button(this).apply {
-                text = "1. Разрешить поверх окон"
-                setOnClickListener {
-                    try {
-                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:$packageName")))
-                    } catch (e: Throwable) { appendLog("ОШИБКА overlay: " + e.toString()) }
-                }
-            }
-            val btnAccess = Button(this).apply {
-                text = "2. Включить Accessibility"
-                setOnClickListener {
-                    try {
-                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    } catch (e: Throwable) { appendLog("ОШИБКА acc: " + e.toString()) }
-                }
-            }
-            val btnStart = Button(this).apply {
-                text = "3. Запустить автонаводку"
-                setOnClickListener {
-                    try {
-                        launcher.launch(mpm.createScreenCaptureIntent())
-                    } catch (e: Throwable) { appendLog("ОШИБКА start: " + e.toString()) }
-                }
-            }
-
-            logView = TextView(this).apply {
-                text = "лог:\n"
-                textSize = 12f
-            }
-
-            root.addView(btnOverlay)
-            root.addView(btnAccess)
-            root.addView(btnStart)
-            root.addView(ScrollView(this).apply { addView(logView) })
-
-            setContentView(root)
-        } catch (e: Throwable) {
-            val tv = TextView(this)
-            tv.text = "КРАШ при старте:\n" + e.stackTraceToString()
-            tv.textSize = 12f
-            setContentView(tv)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 48, 48, 48)
         }
+        val btnOverlay = Button(this).apply {
+            text = "1. Разрешить поверх окон"
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")))
+            }
+        }
+        val btnAccess = Button(this).apply {
+            text = "2. Включить Accessibility"
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        }
+        val btnStart = Button(this).apply {
+            text = "3. Запустить автонаводку"
+            setOnClickListener {
+                launcher.launch(mpm.createScreenCaptureIntent())
+            }
+        }
+        logView = TextView(this).apply { text = "лог:\n"; textSize = 12f }
+
+        root.addView(btnOverlay)
+        root.addView(btnAccess)
+        root.addView(btnStart)
+        root.addView(ScrollView(this).apply { addView(logView) })
+        setContentView(root)
     }
 
-    private fun appendLog(s: String) {
-        logView.append("\n$s")
-    }
+    private fun appendLog(s: String) { logView.append("\n$s") }
 }
