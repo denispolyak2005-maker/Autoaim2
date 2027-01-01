@@ -16,20 +16,6 @@ class MainActivity : Activity() {
     private lateinit var mpm: MediaProjectionManager
     private lateinit var logView: TextView
 
-    private val launcher = registerForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == RESULT_OK && result.data != null) {
-            val svc = Intent(this, AimService::class.java)
-            svc.putExtra("resultCode", result.resultCode)
-            svc.putExtra("data", result.data)
-            startForegroundService(svc)
-            appendLog("AimService запущен")
-        } else {
-            appendLog("захват не разрешён")
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -38,6 +24,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 48, 48, 48)
         }
+
         val btnOverlay = Button(this).apply {
             text = "1. Разрешить поверх окон"
             setOnClickListener {
@@ -54,9 +41,10 @@ class MainActivity : Activity() {
         val btnStart = Button(this).apply {
             text = "3. Запустить автонаводку"
             setOnClickListener {
-                launcher.launch(mpm.createScreenCaptureIntent())
+                startActivityForResult(mpm.createScreenCaptureIntent(), 100)
             }
         }
+
         logView = TextView(this).apply { text = "лог:\n"; textSize = 12f }
 
         root.addView(btnOverlay)
@@ -66,5 +54,17 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun appendLog(s: String) { logView.append("\n$s") }
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 100 && resultCode == RESULT_OK && data != null) {
+            val svc = Intent(this, AimService::class.java)
+            svc.putExtra("resultCode", resultCode)
+            svc.putExtra("data", data)
+            startForegroundService(svc)
+            logView.append("\nAimService запущен")
+        } else {
+            logView.append("\nзахват не разрешён")
+        }
+    }
 }
