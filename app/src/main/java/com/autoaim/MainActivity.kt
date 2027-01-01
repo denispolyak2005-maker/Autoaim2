@@ -8,11 +8,30 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
+    private lateinit var mpm: MediaProjectionManager
+
+    private val launcher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK && result.data != null) {
+            val svc = Intent(this, AimService::class.java)
+            svc.putExtra("resultCode", result.resultCode)
+            svc.putExtra("data", result.data)
+            startForegroundService(svc)
+        } else {
+            Toast.makeText(this, "Захват экрана не разрешён", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(64, 64, 64, 64)
@@ -32,27 +51,13 @@ class MainActivity : AppCompatActivity() {
         }
         val btnStart = Button(this).apply {
             text = "3. Запустить автонаводку"
-            setOnClickListener { requestCapture() }
+            setOnClickListener {
+                launcher.launch(mpm.createScreenCaptureIntent())
+            }
         }
         layout.addView(btnOverlay)
         layout.addView(btnAccess)
         layout.addView(btnStart)
         setContentView(layout)
-    }
-
-    private fun requestCapture() {
-        val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        startActivityForResult(mpm.createScreenCaptureIntent(), 100)
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 100 && resultCode == RESULT_OK && data != null) {
-            val svc = Intent(this, AimService::class.java)
-            svc.putExtra("resultCode", resultCode)
-            svc.putExtra("data", data)
-            startForegroundService(svc)
-        }
     }
 }
