@@ -8,6 +8,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Path
@@ -30,13 +31,23 @@ class AimService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(1, buildNotification())
-        if (intent != null && intent.hasExtra("resultCode")) {
-            val code = intent.getIntExtra("resultCode", 0)
-            val data = intent.getParcelableExtra<Intent>("data")
-            val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            projection = mpm.getMediaProjection(code, data!!)
-            startCapture()
+        val notif = buildNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(1, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        } else {
+            startForeground(1, notif)
+        }
+        try {
+            if (intent != null && intent.hasExtra("resultCode")) {
+                val code = intent.getIntExtra("resultCode", 0)
+                @Suppress("DEPRECATION")
+                val data = intent.getParcelableExtra<Intent>("data")
+                val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                projection = mpm.getMediaProjection(code, data!!)
+                startCapture()
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
         return START_STICKY
     }
